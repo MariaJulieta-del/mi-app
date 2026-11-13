@@ -102,7 +102,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(java.util.Arrays.stream(corsOrigins.split(","))
                 .map(String::trim).filter(o -> !o.isEmpty()).toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Socio-Id"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Socio-Id", "Idempotency-Key"));
         // El token viaja en el header Authorization, no en cookies
         config.setAllowCredentials(false);
 
