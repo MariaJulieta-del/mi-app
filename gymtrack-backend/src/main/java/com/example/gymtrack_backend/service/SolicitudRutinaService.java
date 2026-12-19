@@ -79,12 +79,12 @@ public class SolicitudRutinaService {
 
     @Transactional(readOnly = true)
     public List<Pedido> abiertos() {
-        return repo.abiertas().stream().map(this::dto).toList();
+        return dtos(repo.abiertas());
     }
 
     @Transactional(readOnly = true)
     public List<Pedido> resueltosRecientes() {
-        return repo.resueltasDesde(LocalDateTime.now().minusDays(14)).stream().map(this::dto).toList();
+        return dtos(repo.resueltasDesde(LocalDateTime.now().minusDays(14)));
     }
 
     public long cantidadAbiertos() {
@@ -178,11 +178,24 @@ public class SolicitudRutinaService {
     }
 
     private Pedido dto(SolicitudRutina s) {
-        Socio so = s.getSocio();
-        String nombreRutina = s.getRutinaId() == null ? null : rutinaRepo.findById(s.getRutinaId()).map(Rutina::getNombre).orElse(null);
-        Rutina actual = rutinasDelSocio.actual(so.getId()).map(RutinasDelSocio.RutinaDeSocio::rutina).orElse(null);
-        return new Pedido(s.getId(), so.getId(), so.getNombre() + " " + so.getApellido(), so.getTelefono(), s.getObjetivo(), s.getDiasSemana(),
-                s.getMensaje(), s.getEstado(), s.getCreada(), s.getTomadaPor(), s.getResuelta(), s.getResueltaPor(),
-                s.getRutinaId(), nombreRutina, s.getMotivo(), actual == null ? null : actual.getId(), actual == null ? null : actual.getNombre());
+        return dtos(List.of(s)).get(0);
+    }
+
+    /** Varios pedidos a la vez: las rutinas se traen todas juntas (antes eran varias consultas por pedido) */
+    private List<Pedido> dtos(List<SolicitudRutina> lista) {
+        java.util.Map<Long, RutinasDelSocio.RutinaDeSocio> actuales = rutinasDelSocio.actuales(
+                lista.stream().map(s -> s.getSocio().getId()).collect(java.util.stream.Collectors.toSet()));
+        java.util.Map<Long, String> nombres = new java.util.HashMap<>();
+        List<Long> ids = lista.stream().map(SolicitudRutina::getRutinaId).filter(java.util.Objects::nonNull).distinct().toList();
+        if (!ids.isEmpty()) rutinaRepo.findAllById(ids).forEach(r -> nombres.put(r.getId(), r.getNombre()));
+        return lista.stream().map(s -> {
+            Socio so = s.getSocio();
+            RutinasDelSocio.RutinaDeSocio x = actuales.get(so.getId());
+            Rutina actual = x == null ? null : x.rutina();
+            return new Pedido(s.getId(), so.getId(), so.getNombre() + " " + so.getApellido(), so.getTelefono(), s.getObjetivo(), s.getDiasSemana(),
+                    s.getMensaje(), s.getEstado(), s.getCreada(), s.getTomadaPor(), s.getResuelta(), s.getResueltaPor(),
+                    s.getRutinaId(), s.getRutinaId() == null ? null : nombres.get(s.getRutinaId()), s.getMotivo(),
+                    actual == null ? null : actual.getId(), actual == null ? null : actual.getNombre());
+        }).toList();
     }
 }

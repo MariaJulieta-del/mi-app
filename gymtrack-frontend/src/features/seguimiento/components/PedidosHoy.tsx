@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Inbox } from 'lucide-react'
 import { bandejaPedidos, type PedidoRutina } from '../../rutinas/services/pedidosService'
@@ -10,8 +10,15 @@ export default function PedidosHoy() {
   const { abiertos } = usePedidosRutina()
   const [pedidos, setPedidos] = useState<PedidoRutina[]>([])
 
-  // Se vuelve a pedir cuando cambia la cantidad (entró uno nuevo o se resolvió alguno)
-  useEffect(() => { bandejaPedidos().then(b => setPedidos(b.abiertos)).catch(() => {}) }, [abiertos])
+  const cargados = useRef<number | null>(null)   // null = el primer pedido todavía está en camino
+
+  const cargar = useCallback(() => bandejaPedidos()
+    .then(b => { cargados.current = b.abiertos.length; setPedidos(b.abiertos) })
+    .catch(() => { cargados.current = -1 }), [])
+
+  useEffect(() => { cargar() }, [cargar])
+  // Se vuelve a pedir solo si la cantidad ya no es la que se muestra (entró uno nuevo o se resolvió alguno)
+  useEffect(() => { if (cargados.current != null && cargados.current !== abiertos) cargar() }, [abiertos, cargar])
 
   if (pedidos.length === 0) return null
   return (

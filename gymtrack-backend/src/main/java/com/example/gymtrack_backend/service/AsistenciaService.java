@@ -105,7 +105,7 @@ public class AsistenciaService {
                 tieneAcceso  = false;
                 estadoAcceso = "ROJO";
                 observacion  = "Acceso denegado: usó los " + pases.pasesMensuales()
-                             + " pases del mes. Se renuevan el " + pases.cicloFin().plusDays(1) + ".";
+                             + " pases del mes. Se renuevan el " + pases.cicloFin().plusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy")) + ".";
             } else {
                 tieneAcceso  = true;
                 estadoAcceso = "VERDE";
@@ -118,7 +118,7 @@ public class AsistenciaService {
                     observacion = "Ya había ingresado hoy (no consume otro pase).";
                 } else if (quedan != null && quedan <= 2) {
                     estadoAcceso = "AMARILLO";
-                    observacion  = quedan == 0 ? "Último pase del mes." : "Le quedan " + quedan + " pases este mes.";
+                    observacion  = quedan == 0 ? "Último pase del mes." : quedan == 1 ? "Le queda 1 pase este mes." : "Le quedan " + quedan + " pases este mes.";
                 }
                 if (diasParaVencer <= 5) {
                     estadoAcceso = "AMARILLO";

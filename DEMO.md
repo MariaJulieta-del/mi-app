@@ -99,10 +99,30 @@ Desde ese momento `https://mi-app-mu-livid.vercel.app/demo` redirige a la demo (
   un par de días antes del 29.
 - **Vercel Hobby**: sin problemas para este uso.
 
-**Mantenerla despierta el día de la muestra (29/10)** sin pasarse del límite, con **cron-job.org** (el mismo que ya usás para producción):
-1. Create cronjob → URL: `https://gymtrack-demo-XXXX.onrender.com/api/v1/salud`
-2. Schedule: **cada 10 minutos**, solo el **29 de octubre**, de **8 a 22 h** (Advanced/Custom: minutos `*/10`, horas `8-22`, día `29`, mes `10`).
-3. Son ~15 horas: no afecta las 750 horas del mes. Después de la muestra, desactivalo.
+**Que no se pause ni se duerma**, con **cron-job.org** (el mismo que ya usás para producción). Las dos tareas van a
+`https://gymtrack-demo.onrender.com/api/v1/auth/demo`. Esa dirección consulta la base; `/api/v1/salud` no, y por eso Supabase la pausaba igual.
+1. **Una vez por día**, todos los días: evita que Supabase pause el proyecto.
+2. **Cada 10 minutos**, solo el **21 de diciembre**, de **8 a 22 h** (minutos `*/10`, horas `8-22`, día `21`, mes `12`): evita que Render se duerma
+   el día de la presentación. Son ~15 horas: no afecta las 750 del mes. Después, desactivala.
 
 **El mismo día, antes de abrir el stand:** escaneá el QR con tu celular, tocá "Entrar a la demo" y esperá que cargue.
 Si querés que la demo arranque "limpia", en Render → **Manual Deploy → Restart service** (recarga los datos de prueba).
+
+## 6 · De dónde salen los datos de prueba
+
+Los genera `gymtrack-backend/datos-demo/generar_datos.py`, con semilla fija: siempre da lo mismo. Simula 7 meses de un gimnasio y, antes de
+guardar, revisa que todo cierre (caja contra cobros, pases contra ingresos, cupos, orden de las fechas). Si algo no cierra, no escribe nada.
+
+```
+python gymtrack-backend/datos-demo/generar_datos.py -v
+```
+
+Salen 7 juegos, `datos-1.sql.gz` (lunes) a `datos-7.sql.gz` (domingo). El servidor carga el del día de la semana y corre las fechas para que
+terminen hoy, así las clases siempre caen en su día. Se recargan al arrancar y todos los días a las 5.
+
+## 7 · Probarla
+
+```
+python pruebas-demo/recorrer.py         # abre cada pantalla con cada rol, mide y anota errores
+python pruebas-demo/ensayar_guion.py    # ensaya docs/presentacion/Guion_Demo.md clic por clic
+```

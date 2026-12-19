@@ -86,9 +86,17 @@ export default function HoyPage() {
             )}
           </div>
 
-          <PedidosHoy />
-          <TareasRetencion onCargadas={recibirTareas} enAtender={new Set(hoy.renovarRutina.map(s => s.socioId))} />
+        </>
+      )}
 
+      {/* Se montan desde el principio para que sus pedidos salgan a la vez que los de arriba; se ven cuando está todo lo demás */}
+      <div hidden={!hoy}>
+        <PedidosHoy />
+        <TareasRetencion onCargadas={recibirTareas} enAtender={new Set((hoy?.renovarRutina ?? []).map(s => s.socioId))} />
+      </div>
+
+      {hoy && (
+        <>
           {clases.length > 0 && (
             <div className="gt-card" style={{ marginBottom: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

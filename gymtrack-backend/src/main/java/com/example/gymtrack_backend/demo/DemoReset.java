@@ -24,7 +24,9 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * Demo pública: deja la base con los datos de prueba cada vez que arranca el servidor y todas las madrugadas,
- * así lo que tocan los visitantes no se acumula. Las fechas se corren para que "hoy" de los datos sea hoy.
+ * así lo que tocan los visitantes no se acumula. Hay un juego de datos por día de la semana (los arma
+ * datos-demo/generar_datos.py): se usa el de hoy y se corre semanas enteras, así las clases del lunes siguen
+ * cayendo lunes y los domingos el gimnasio está cerrado.
  * Solo actúa con DEMO_MODE=true.
  */
 @Component
@@ -55,6 +57,8 @@ public class DemoReset {
 
     public synchronized void recargar() {
         long t0 = System.currentTimeMillis();
+        LocalDate hoy = LocalDate.now(ZONA);
+        String archivo = "demo/datos-" + hoy.getDayOfWeek().getValue() + ".sql.gz";
         // Las copias de los visitantes se arman a partir de estos datos: se borran y se vuelven a crear al entrar
         esquemas.borrarTodas();
         try (Connection c = dataSource.getConnection()) {
@@ -75,15 +79,15 @@ public class DemoReset {
                     while (rs.next()) fks.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3)});
                 }
                 for (String[] fk : fks) st.execute("ALTER TABLE " + fk[0] + " DROP CONSTRAINT \"" + fk[1] + "\"");
-                try (InputStream in = new GZIPInputStream(new ClassPathResource("demo/datos.sql.gz").getInputStream())) {
+                try (InputStream in = new GZIPInputStream(new ClassPathResource(archivo).getInputStream())) {
                     byte[] sql = in.readAllBytes();
                     ScriptUtils.executeSqlScript(c, new org.springframework.core.io.ByteArrayResource(sql));
                 }
                 for (String[] fk : fks) st.execute("ALTER TABLE " + fk[0] + " ADD CONSTRAINT \"" + fk[1] + "\" " + fk[2]);
 
                 // 3 · Correr todas las fechas: el "hoy" de los datos pasa a ser hoy
-                LocalDate base = LocalDate.parse(leerFechaBase());
-                long dias = ChronoUnit.DAYS.between(base, LocalDate.now(ZONA));
+                LocalDate base = LocalDate.parse(leerFechaBase()).plusDays(hoy.getDayOfWeek().getValue() - 1L);
+                long dias = ChronoUnit.DAYS.between(base, hoy);
                 if (dias != 0) {
                     Map<String, List<String[]>> columnas = new LinkedHashMap<>();
                     try (ResultSet rs = st.executeQuery("SELECT table_name, column_name, data_type FROM information_schema.columns "
@@ -110,7 +114,7 @@ public class DemoReset {
                 c.commit();
                 sesiones.olvidarTodo();
                 catalogo.olvidar();
-                log.info("[Demo] Datos de prueba recargados (fechas corridas {} días) en {} ms", dias, System.currentTimeMillis() - t0);
+                log.info("[Demo] Datos de prueba recargados ({}, fechas corridas {} días) en {} ms", archivo, dias, System.currentTimeMillis() - t0);
             } catch (Exception ex) {
                 c.rollback();
                 throw ex;
@@ -120,6 +124,7 @@ public class DemoReset {
         }
     }
 
+    /** El lunes al que corresponde datos-1 */
     private String leerFechaBase() throws java.io.IOException {
         try (InputStream in = new ClassPathResource("demo/fecha-base.txt").getInputStream()) {
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();

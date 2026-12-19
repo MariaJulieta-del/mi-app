@@ -412,8 +412,8 @@ public class ReservaService {
                 .filter(f -> f.isAfter(hoy) || asistenciaRepo.countDiasConIngreso(socioId, f, f) == 0).count();
         if (p.restantes() - comprometidos <= 0) {
             throw new IllegalArgumentException(comprometidos > 0
-                    ? "Ya tenés reservados los " + p.restantes() + " pases que te quedan este mes. Se renuevan el " + p.cicloFin().plusDays(1) + "."
-                    : "No te quedan pases este mes (usaste " + p.usados() + " de " + p.pasesMensuales() + "). Se renuevan el " + p.cicloFin().plusDays(1) + ".");
+                    ? "Ya tenés reservados los " + p.restantes() + " pases que te quedan este mes. Se renuevan el " + p.cicloFin().plusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy")) + "."
+                    : "No te quedan pases este mes (usaste " + p.usados() + " de " + p.pasesMensuales() + "). Se renuevan el " + p.cicloFin().plusDays(1).format(java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy")) + ".");
         }
     }
 

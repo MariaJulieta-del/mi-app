@@ -83,9 +83,9 @@ public class DisciplinaService {
                            String instructor, int inscriptos, Integer cupoMaximo) {}
 
     /** Lugares ocupados en una clase puntual: fijos que no liberaron su lugar + reservas del día (igual que la app del socio) */
-    private int ocupadosHoy(Long disciplinaId, LocalDate fecha, String hora) {
-        int ocupados = (int) inscripcionRepo.contarActivos(disciplinaId);
-        for (var r : reservaRepo.deLaClase(disciplinaId, fecha, hora)) {
+    private static int ocupadosEn(int fijos, List<com.example.gymtrack_backend.entities.ReservaClase> reservas) {
+        int ocupados = fijos;
+        for (var r : reservas) {
             String e = r.getEstado();
             if (com.example.gymtrack_backend.entities.ReservaClase.LIBERADA.equals(e)) ocupados--;
             else if (com.example.gymtrack_backend.entities.ReservaClase.CONFIRMADA.equals(e)
@@ -101,11 +101,21 @@ public class DisciplinaService {
         LocalDate fecha = LocalDate.now();
         String hoy = DIAS.get(fecha.getDayOfWeek().getValue() - 1);
         List<ClaseHoy> clases = new ArrayList<>();
-        for (Disciplina d : repo.findByActivaTrue()) {
+        List<Disciplina> activas = repo.findByActivaTrue();
+        // Los fijos y las reservas de todas las clases del día, en una consulta cada uno
+        Map<Long, Integer> fijos = new HashMap<>();
+        if (!activas.isEmpty()) inscripcionRepo.contarActivosPorDisciplina(activas.stream().map(Disciplina::getId).toList())
+                .forEach(f -> fijos.put((Long) f[0], ((Number) f[1]).intValue()));
+        Map<String, List<com.example.gymtrack_backend.entities.ReservaClase>> reservas = new HashMap<>();
+        for (var r : reservaRepo.entre(fecha, fecha)) {
+            reservas.computeIfAbsent(r.getDisciplina().getId() + "|" + r.getHoraInicio(), k -> new ArrayList<>()).add(r);
+        }
+        for (Disciplina d : activas) {
             for (Disciplina.Horario h : d.getHorarios()) {
                 if (!hoy.equals(h.getDia())) continue;
                 clases.add(new ClaseHoy(d.getId(), d.getNombre(), d.getColor(), h.getHoraInicio(), h.getHoraFin(),
-                        nombreInstructor(d), ocupadosHoy(d.getId(), fecha, h.getHoraInicio()), d.getCupoMaximo()));
+                        nombreInstructor(d), ocupadosEn(fijos.getOrDefault(d.getId(), 0),
+                                reservas.getOrDefault(d.getId() + "|" + h.getHoraInicio(), List.of())), d.getCupoMaximo()));
             }
         }
         clases.sort(Comparator.comparing(ClaseHoy::horaInicio));

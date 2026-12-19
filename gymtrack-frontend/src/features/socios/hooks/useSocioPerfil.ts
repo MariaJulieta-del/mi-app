@@ -56,13 +56,8 @@ export function useSocioPerfil() {
 
   const cargar = () => {
     if (!id) return Promise.resolve()
-    return Promise.all([
-      obtenerPorId(id),
-      obtenerPorSocio(id).catch(() => null),
-      obtenerRutinas(id).catch(() => [] as Rutina[]),
-    ]).then(async ([s, mem, ruts]) => {
-    setSocio(s); setMembresia(mem); setRutinas(ruts)
-
+    // No dependen de los datos principales: salen a la vez, sin esperar en fila
+    const pedidoMaquinas = listarMaquinas().catch(() => [] as Maquina[])
     if (!esSocio) {
       obtenerFicha(id)
         .then(f => {
@@ -71,10 +66,16 @@ export function useSocioPerfil() {
         })
         .catch(() => {})
     }
+    return Promise.all([
+      obtenerPorId(id),
+      obtenerPorSocio(id).catch(() => null),
+      obtenerRutinas(id).catch(() => [] as Rutina[]),
+    ]).then(async ([s, mem, ruts]) => {
+    setSocio(s); setMembresia(mem); setRutinas(ruts)
 
     setCargandoEjs(true)
     const [maks, ejsArr] = await Promise.all([
-      listarMaquinas().catch(() => [] as Maquina[]),
+      pedidoMaquinas,
       Promise.all(ruts.map(r => r.id != null ? obtenerEjercicios(r.id, id).catch(() => [] as Ejercicio[]) : Promise.resolve([] as Ejercicio[]))),
     ])
     setMaquinas(maks)

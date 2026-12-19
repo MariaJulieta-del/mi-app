@@ -183,8 +183,25 @@ public class MembresiaService {
                 movs.add(new MovimientoPase(a.getFecha(), hora, "DENEGADO", a.getObservacion() != null ? a.getObservacion() : "Ingreso denegado", false));
             }
         }
+        // Ciclo actual y hasta 3 anteriores. Los pases se cuentan con lo que ya se trajo, sin volver a la base por cada mes
+        List<LocalDate[]> ciclos = new ArrayList<>();
+        if (m != null) {
+            ciclos.add(ciclo(m, hoy));
+            LocalDate fin = ciclos.get(0)[0].minusDays(1);
+            while (ciclos.size() < 4 && m.getFechaInicio() != null && !fin.isBefore(m.getFechaInicio())) {
+                ciclos.add(ciclo(m, fin));
+                fin = ciclos.get(ciclos.size() - 1)[0].minusDays(1);
+            }
+        }
+        LocalDate primerDia = ciclos.isEmpty() || desde.isBefore(ciclos.get(ciclos.size() - 1)[0]) ? desde : ciclos.get(ciclos.size() - 1)[0];
+        java.util.Set<LocalDate> diasConIngreso = asist.stream()
+                .filter(a -> a.getFecha() != null && "ENTRADA".equals(a.getTipo()) && Boolean.TRUE.equals(a.getPermitido()))
+                .map(a -> a.getFecha()).collect(Collectors.toSet());
+        List<LocalDate> faltazos = new ArrayList<>();
         int porVenir = 0;
-        for (var r : reservaRepository.delSocioDesde(socioId, desde)) {
+        for (var r : reservaRepository.delSocioDesde(socioId, primerDia)) {
+            if ("AUSENTE".equals(r.getEstado())) faltazos.add(r.getFecha());
+            if (r.getFecha().isBefore(desde)) continue;
             String clase = r.getDisciplina() != null ? r.getDisciplina().getNombre() : "clase";
             if ("AUSENTE".equals(r.getEstado())) {
                 movs.add(new MovimientoPase(r.getFecha(), r.getHoraInicio(), "FALTAZO", "Reservó " + clase + " y no vino", true));
@@ -197,17 +214,11 @@ public class MembresiaService {
 
         if (m == null) return new HistorialPases(false, null, null, porVenir, null, List.of(), movs);
 
-        PasesInfo actual = calcularPases(m, hoy);
-        // Los 3 ciclos anteriores (si la membresía ya los tenía)
-        List<CicloPases> anteriores = new ArrayList<>();
-        LocalDate fin = actual.cicloInicio().minusDays(1);
-        for (int i = 0; i < 3 && m.getFechaInicio() != null && !fin.isBefore(m.getFechaInicio()); i++) {
-            LocalDate[] c = ciclo(m, fin);
-            int usados = (int) asistenciaRepository.countDiasConIngreso(socioId, c[0], c[1])
-                    + (int) reservaRepository.contarAusentes(socioId, c[0], c[1]);
-            anteriores.add(new CicloPases(c[0], c[1], usados, actual.pasesMensuales()));
-            fin = c[0].minusDays(1);
-        }
+        java.util.function.ToIntFunction<LocalDate[]> usados = c -> (int) java.util.stream.Stream.concat(diasConIngreso.stream(), faltazos.stream())
+                .filter(d -> !d.isBefore(c[0]) && !d.isAfter(c[1])).count();
+        PasesInfo actual = armarPases(m, ciclos.get(0), usados.applyAsInt(ciclos.get(0)));
+        List<CicloPases> anteriores = ciclos.stream().skip(1)
+                .map(c -> new CicloPases(c[0], c[1], usados.applyAsInt(c), actual.pasesMensuales())).toList();
         String plan = catalogo.nombrePlan(m.getTipoMembresia());
         return new HistorialPases(true, plan, actual, porVenir, m.getFechaVencimiento(), anteriores, movs);
     }

@@ -117,6 +117,7 @@ public class AuditoriaInterceptor implements HandlerInterceptor {
     /** Rutas que NO se auditan: uso cotidiano o muy frecuente */
     private static final List<Pattern> IGNORAR = List.of(
             Pattern.compile("^/api/v1/auth/login.*"),
+            Pattern.compile("^/api/v1/auth/demo$"),      // entrar a la demo con un clic no es un cambio
             Pattern.compile("^/api/v1/asistencias/.*"),
             Pattern.compile("^/api/v1/progreso.*"),
             Pattern.compile("^/api/v1/rutinas/\\d+/ejercicios.*")

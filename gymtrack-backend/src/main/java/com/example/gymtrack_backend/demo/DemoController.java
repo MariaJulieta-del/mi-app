@@ -32,6 +32,16 @@ public class DemoController {
     private final DemoEsquemas esquemas;
 
     /**
+     * Despierta el servidor y también la base (el plan gratis de Supabase la pausa si pasa una semana sin uso).
+     * Es la dirección para el cron que mantiene viva la demo.
+     */
+    @GetMapping
+    public ResponseEntity<?> despertar() {
+        if (!demo.habilitada()) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(Map.of("estado", "ok", "socios", socios.count()));
+    }
+
+    /**
      * Cada visitante entra a su propia copia de los datos de prueba. Si ya tiene una (cambió de rol), la sigue usando:
      * lo que cargó como dueño lo ve después como socio o profesor.
      */
