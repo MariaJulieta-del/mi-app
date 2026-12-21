@@ -96,7 +96,7 @@ with sync_playwright() as p:
         pg.get_by_role('radio', name='3').click(); pg.get_by_label(re.compile('Algo que tu profe')).fill('Quiero mejorar la sentadilla'); boton('Enviar pedido').click()
     paso('5.2', 'Pedir una rutina a medida', pedir, 'Pediste una rutina personalizada')
     def espera():
-        menu('Clases'); pg.wait_for_timeout(1500)
+        menu('Clases'); pg.get_by_role('article').first.wait_for(timeout=20000); pg.wait_for_timeout(500)
         for t in pg.get_by_role('tablist', name='Día').get_by_role('tab').all():
             if t.is_enabled():
                 t.click(); pg.wait_for_timeout(400)
